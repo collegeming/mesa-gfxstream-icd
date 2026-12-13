@@ -195,7 +195,9 @@ jobs:
       FIX_BRIDGE_SINK_PROMOTE_INPUT: ${{ inputs.fix_bridge_sink_promote }}
       FIX_RESET_BACKING_INPUT: ${{ inputs.fix_reset_backing }}
       FIX_KBASE_EVT_INPUT: ${{ inputs.fix_kbase_evt }}
-      CARGO_BUILD_JOBS: '2'
+      # One compile job: two starved the hosted runner (lost communication twice at ~46 min of
+      # m crosvm_device_only; see run 49154102094 attempts 1-2). Source and toolchain unchanged.
+      CARGO_BUILD_JOBS: '1'
       LOCK: ${{ github.workspace }}/patch-repo/manifests/new-fixed-44129434140
       EVIDENCE: ${{ github.workspace }}/fixed-evidence
       EXACT_OUTPUT: out/soong/.intermediates/external/crosvm/crosvm_device_only/crosvm_device_only_bin/android_arm64_armv8-a/unstripped/crosvm
@@ -231,7 +233,7 @@ jobs:
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache /usr/lib/jvm /usr/local/.ghcup /usr/local/share/boost /usr/local/share/powershell
           sudo apt-get clean
           sudo docker image prune -a -f
-          sudo fallocate -l 8G /swapfile-fixed
+          sudo fallocate -l 16G /swapfile-fixed
           sudo chmod 600 /swapfile-fixed
           sudo mkswap /swapfile-fixed
           sudo swapon /swapfile-fixed
@@ -374,7 +376,7 @@ jobs:
           test ! -e "$EXACT_OUTPUT"
           touch "$EVIDENCE/build-start"
           ALLOW_MISSING_DEPENDENCIES=true SOONG_ALLOW_MISSING_DEPENDENCIES=true \
-            TARGET_BUILD_UNBUNDLED=true m crosvm_device_only -j2 2>&1 | tee "$EVIDENCE/soong-crosvm.log"
+            TARGET_BUILD_UNBUNDLED=true m crosvm_device_only -j1 2>&1 | tee "$EVIDENCE/soong-crosvm.log"
           test "$EXACT_OUTPUT" -nt "$EVIDENCE/build-start"
           python3 -I "$GITHUB_WORKSPACE/patch-repo/scripts/check_crosvm_fixed_build.py" \
             --lock "$LOCK" --tree "$PWD" --log "$EVIDENCE/soong-crosvm.log" --evidence "$EVIDENCE/output-admission.json"
@@ -435,7 +437,7 @@ jobs:
             fi
             echo 'NOT_DEVICE_TESTED; no deployment; Gunyah placeholders not exercised (KVM only)'
             printf 'exact_output=%s\n' "$EXACT_OUTPUT"
-            echo 'target=aosp_arm64/trunk_staging/eng; module=crosvm_device_only; jobs=2'
+            echo 'target=aosp_arm64/trunk_staging/eng; module=crosvm_device_only; jobs=1'
             echo 'ALLOW_MISSING_DEPENDENCIES=true SOONG_ALLOW_MISSING_DEPENDENCIES=true TARGET_BUILD_UNBUNDLED=true'
             git -C "$GITHUB_WORKSPACE/patch-repo" rev-parse HEAD
             git -C "$GITHUB_WORKSPACE/compat-repo" rev-parse HEAD
